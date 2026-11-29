@@ -1,30 +1,31 @@
-import { MDXRemote, MDXRemoteProps } from "next-mdx-remote/rsc";
-import React, { ReactNode } from "react";
+import { Mermaid } from "@/components/Mermaid";
+import { MDXRemote, type MDXRemoteProps } from "next-mdx-remote/rsc";
+import React, { isValidElement, type ReactNode } from "react";
 import { slugify as transliterate } from "transliteration";
 
 import {
-  Heading,
-  HeadingLink,
-  Text,
-  InlineCode,
-  CodeBlock,
-  TextProps,
-  MediaProps,
   Accordion,
   AccordionGroup,
-  Table,
-  Feedback,
   Button,
   Card,
-  Grid,
-  Row,
+  CodeBlock,
   Column,
+  Feedback,
+  Grid,
+  Heading,
+  HeadingLink,
   Icon,
-  Media,
-  SmartLink,
+  InlineCode,
+  Line,
   List,
   ListItem,
-  Line,
+  Media,
+  type MediaProps,
+  Row,
+  SmartLink,
+  Table,
+  Text,
+  type TextProps,
 } from "@once-ui-system/core";
 
 type CustomLinkProps = React.AnchorHTMLAttributes<HTMLAnchorElement> & {
@@ -117,17 +118,50 @@ function createParagraph({ children }: TextProps) {
   );
 }
 
-function createInlineCode({ children }: { children: ReactNode }) {
+function nodeText(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") {
+    return String(node);
+  }
+
+  if (Array.isArray(node)) {
+    return node.map(nodeText).join("");
+  }
+
+  if (isValidElement<{ children?: ReactNode }>(node)) {
+    return nodeText(node.props.children);
+  }
+
+  return "";
+}
+
+function createInlineCode({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  if (className?.includes("language-")) {
+    return <code className={className}>{children}</code>;
+  }
+
   return <InlineCode>{children}</InlineCode>;
 }
 
-function createCodeBlock(props: any) {
-  // For pre tags that contain code blocks
-  if (props.children && props.children.props && props.children.props.className) {
-    const { className, children } = props.children.props;
+function createCodeBlock(props: { children?: ReactNode }) {
+  const child = React.Children.toArray(props.children)[0];
 
-    // Extract language from className (format: language-xxx)
-    const language = className.replace("language-", "");
+  if (
+    isValidElement<{ className?: string; children?: ReactNode }>(child) &&
+    child.props.className
+  ) {
+    const language = child.props.className.replace("language-", "");
+    const code = nodeText(child.props.children).replace(/\n$/, "");
+
+    if (language === "mermaid") {
+      return <Mermaid chart={code} />;
+    }
+
     const label = language.charAt(0).toUpperCase() + language.slice(1);
 
     return (
@@ -136,7 +170,7 @@ function createCodeBlock(props: any) {
         marginBottom="16"
         codes={[
           {
-            code: children,
+            code,
             language,
             label,
           },
@@ -209,5 +243,11 @@ type CustomMDXProps = MDXRemoteProps & {
 };
 
 export function CustomMDX(props: CustomMDXProps) {
-  return <MDXRemote options={{ blockJS: false }} {...props} components={{ ...components, ...(props.components || {}) }} />;
+  return (
+    <MDXRemote
+      options={{ blockJS: false }}
+      {...props}
+      components={{ ...components, ...(props.components || {}) }}
+    />
+  );
 }

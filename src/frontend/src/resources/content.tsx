@@ -1,4 +1,4 @@
-import { About, Blog, Gallery, Home, Newsletter, Person, Social, Work } from "@/types";
+import type { About, Blog, Gallery, Home, Newsletter, Person, Social, Work } from "@/types";
 
 const person: Person = {
   firstName: "Éder",
@@ -59,8 +59,8 @@ const home: Home = {
   },
   subline: (
     <>
-      I'm {person.name}, a {person.role} with 10+ years of experience designing,
-      securing, and operating highly available cloud-native platforms across AWS, GCP, and OCI.
+      I'm {person.name}, a {person.role} with 10+ years of experience designing, securing, and
+      operating highly available cloud-native platforms across AWS, GCP, and OCI.
     </>
   ),
 };
@@ -91,8 +91,8 @@ const about: About = {
         scale. Proven track record of leading SRE initiatives, defining reliability standards, and
         acting as a technical role model across distributed teams. Deep expertise in Kubernetes,
         service mesh technologies, cloud security, observability, and automation in multi-cloud
-        environments (AWS, GCP, Azure, OCI). Strong stakeholder manager with a proactive approach
-        to incident prevention, system resilience, and continuous improvement.
+        environments (AWS, GCP, Azure, OCI). Strong stakeholder manager with a proactive approach to
+        incident prevention, system resilience, and continuous improvement.
       </>
     ),
   },
@@ -101,7 +101,7 @@ const about: About = {
     title: "Work Experience",
     experiences: [
       {
-        company: "Avalara",
+        company: "",
         timeframe: "2025 – Present",
         role: "Lead Site Reliability Engineer",
         achievements: [
@@ -122,8 +122,8 @@ const about: About = {
             using Terraform, Go, and Python.
           </>,
           <>
-            Drove adoption of proactive incident management, improving detection, response times, and
-            overall system reliability.
+            Drove adoption of proactive incident management, improving detection, response times,
+            and overall system reliability.
           </>,
           <>
             Mentored senior and mid-level engineers, fostering a strong SRE culture focused on
@@ -133,7 +133,7 @@ const about: About = {
         images: [],
       },
       {
-        company: "Avalara",
+        company: "",
         timeframe: "2021 – 2025",
         role: "Senior Site Reliability Engineer",
         achievements: [
@@ -161,7 +161,7 @@ const about: About = {
         images: [],
       },
       {
-        company: "Avalara",
+        company: "",
         timeframe: "2021",
         role: "Site Reliability Engineer",
         achievements: [
@@ -170,8 +170,8 @@ const about: About = {
             with Terraform.
           </>,
           <>
-            Improved incident response processes and operational readiness through structured on-call
-            and escalation practices.
+            Improved incident response processes and operational readiness through structured
+            on-call and escalation practices.
           </>,
         ],
         images: [],
@@ -197,9 +197,7 @@ const about: About = {
         timeframe: "2014 – 2021",
         role: "Infrastructure Analyst",
         achievements: [
-          <>
-            Worked building OpenSource solutions for the Brazilian public sector.
-          </>,
+          <>Worked building OpenSource solutions for the Brazilian public sector.</>,
           <>
             Implemented observability platforms and ITIL-aligned service catalogs to professionalize
             IT operations.
@@ -291,8 +289,8 @@ const about: About = {
         description: (
           <>
             Pipelines with GitLab CI, GitHub Actions, and Jenkins across hundreds of repositories.
-            Cloud security via IAM, RBAC, and secrets management with HashiCorp Vault. ITIL v4
-            and COBIT 2019 certified.
+            Cloud security via IAM, RBAC, and secrets management with HashiCorp Vault. ITIL v4 and
+            COBIT 2019 certified.
           </>
         ),
         tags: [
@@ -316,13 +314,14 @@ const about: About = {
             <p>
               I also have solid experience with Go, where I built performant services and developed
               custom Kubernetes operators to extend and automate cluster behavior. This includes
-              working with controller patterns, reconciliation loops, and cloud-native design principles.
+              working with controller patterns, reconciliation loops, and cloud-native design
+              principles.
             </p>
             <p>
               Additionally, I write advanced Bash and PowerShell scripts for automation and CI/CD
               workflows, and work extensively with Infrastructure as Code using Terraform. My
-              programming work is focused on improving system reliability, scalability, and developer
-              experience across AWS, GCP, and Azure environments.
+              programming work is focused on improving system reliability, scalability, and
+              developer experience across AWS, GCP, and Azure environments.
             </p>
           </>
         ),

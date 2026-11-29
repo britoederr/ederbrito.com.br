@@ -1,92 +1,188 @@
 ---
 title: "Personal Site on Always-Free Kubernetes (OCI + Cilium + Full Observability)"
 publishedAt: "2025-04-01"
-summary: "Designed and operated my own personal portfolio site on a production-grade, always-free Kubernetes cluster on Oracle Cloud, with Cilium networking, Istio ingress, TLS via cert-manager, and a full observability stack (Prometheus, Grafana, Loki, Jaeger, Kiali), all automated with Terraform and GitHub Actions."
+summary: "An always-free OCI Kubernetes cluster I kept around as a portfolio. The site runs on it, with Cilium, Istio, and a small observability stack."
 images:
   - "/images/projects/project-01/ederbrito-portfolio-01.png"
   - "/images/projects/project-01/ederbrito-portfolio-02.png"
   - "/images/projects/project-01/ederbrito-portfolio-03.png"
+  - "/images/projects/project-01/ederbrito-portfolio-04.png"
+  - "/images/projects/project-01/ederbrito-portfolio-05.png"
+  - "/images/projects/project-01/ederbrito-portfolio-06.png"
 
 ---
 
 ## Overview
 
-This project is the platform behind `ederbrito.com.br`: a fully self-operated Kubernetes environment running on OCI's Always Free tier, at zero infrastructure cost.
+This project is something I had in mind for a time. It was designed to be an always-free OCI Kubernetes cluster where I would put some services on it to make it a portfolio.
 
-The goals were practical and intentional: deploy a real, production-grade platform using the same tools I work with daily at Avalara (Kubernetes, Cilium, Terraform, Prometheus/Grafana/Loki), while proving it can be done sustainably on free-tier compute.
+The site, `ederbrito.com.br`, is one of those services. The others are the platform around it: Cilium on the network, Istio in front, cert-manager for the certificates, and Prometheus, Grafana, Loki, and Jaeger so I can actually look at the cluster. It runs in São Paulo (`sa-saopaulo-1`) on two ARM nodes. Terraform creates it. GitHub Actions deploys the platform and the site.
+
+Compute, the load balancer, NAT, and the bucket where Terraform state lives are free. OCI DNS is the part that costs money, about $0.50 a month. I can move the records somewhere else and delete that stack if I want.
+
+```mermaid
+%% caption: System context. The site sits between the reader and the systems that build, host, and certify it.
+C4Context
+title System context
+
+Person(visitor, "Visitor", "Reads the portfolio over HTTPS")
+System(platform, "ederbrito.com.br", "Personal site and the Kubernetes platform that serves it")
+System_Ext(oci, "Oracle Cloud", "Always Free compute, network, DNS, and Terraform state")
+
+System_Ext(github, "GitHub", "Source, Terraform apply, and the image build")
+System_Ext(registry, "Docker Hub", "Multi-arch frontend images")
+System_Ext(letsencrypt, "Let's Encrypt", "TLS certificates for the ingress")
+
+Rel(visitor, platform, "Browses", "HTTPS")
+Rel(platform, oci, "Runs on")
+Rel(github, registry, "Publishes")
+
+UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
+```
+
+---
+
+## Containers
+
+The cluster is an OKE `BASIC_CLUSTER` on Kubernetes `v1.37.1`. Each node is a `VM.Standard.A1.Flex`, 2 OCPU and 12 GB, ARM64, with a 50 GB disk. The control plane is free. That is why I used the BASIC shape.
+
+I split the namespaces the way I would on a bigger cluster. `ederbrito` is the site. `observability` is Prometheus, Grafana, Loki, Jaeger, and Alloy. `istio-system` is the mesh. cert-manager has its own namespace. Cilium and kube-state-metrics are in `kube-system`.
+
+OKE still starts with Flannel. The pipeline removes it and installs Cilium `1.17.6` as the CNI, with kube-proxy replacement on and Hubble off. I also tried Cilium's Gateway API next to Istio, and I took it out. On two nodes I only wanted one ingress, and that one is Istio `1.30.8`.
+
+```mermaid
+%% caption: What runs in the São Paulo cluster, from the public load balancer down to the mesh.
+C4Container
+title Containers
+
+Person(visitor, "Visitor", "Browser")
+
+System_Boundary(cluster, "OKE cluster · sa-saopaulo-1", "Always Free") {
+  Container(lb, "OCI Load Balancer", "10 Mbps", "Public ports 80 and 443")
+  Container(istio, "Istio ingress", "1.30", "TLS and host routing")
+  Container(app, "Portfolio", "Next.js", "Namespace ederbrito, port 3000")
+  Container(prom, "Prometheus", "Metrics", "App, nodes, and kube-state")
+
+  Container(alloy, "Alloy", "DaemonSet", "Pod logs and events")
+  Container(loki, "Loki", "Logs", "72 hour retention")
+  Container(graf, "Grafana", "UI", "Metrics, logs, and traces")
+  Container(jaeger, "Jaeger", "Traces", "OTLP")
+
+  Container(cilium, "Cilium", "CNI 1.17", "Pod network, kube-proxy replacement")
+  Container(certs, "cert-manager", "v1.21", "Let's Encrypt HTTP-01")
+  Container(kiali, "Kiali", "Mesh UI", "istio-system")
+}
+
+Rel(visitor, lb, "HTTPS")
+Rel(lb, istio, "Forwards")
+Rel(istio, app, "Routes")
+Rel(app, prom, "Metrics")
+Rel(alloy, loki, "Logs")
+Rel(loki, graf, "Feeds")
+Rel(graf, jaeger, "Queries")
+
+UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")
+```
 
 ---
 
 ## Architecture
 
-The platform runs on **Oracle Kubernetes Engine (OKE)** using two `VM.Standard.A1.Flex` ARM instances (2 OCPU / 12 GB each), Oracle's always-free compute tier. Network architecture follows a hub-and-spoke VCN design with public subnets for the API and load balancer, and private subnets for worker nodes with NAT and service gateways.
+The workers are private. The API endpoint is `10.0.1.0/24` and the load balancer is `10.0.2.0/24`. Both of those are public. The nodes are on `10.0.3.0/24`. They go out through a NAT gateway, and they reach OCI through a service gateway, so they don't need a public IP.
 
-Traffic flows:
+The load balancer is the 10 Mbps shape. That is the free one. It is enough for this site. It would be the first limit I hit if I put more traffic on it.
 
-1. DNS (`ederbrito.com.br` + subdomains) → OCI Load Balancer (Istio ingress gateway)
-2. Istio `Gateway` → `VirtualService` → application / observability Services
-3. TLS terminated at the ingress gateway via cert-manager + Let's Encrypt (HTTP-01)
-4. Observability subdomains (`grafana.`, `prometheus.`, `jaeger.`, `loki.`, `kiali.`) served through the Istio ingress gateway
+`ederbrito.com.br`, plus `grafana`, `prometheus`, `jaeger`, `loki`, and `kiali`, are A records pointing at the Istio load balancer. The DNS Terraform reads that IP from the Service, so when the balancer changes I don't have to edit the record myself.
 
----
+```mermaid
+%% caption: São Paulo VCN. Workers stay private. Only the API and the load balancer face the internet.
+flowchart TB
+  igw["Internet Gateway"]
 
-## Infrastructure as Code
+  subgraph vcn["VCN · sa-saopaulo-1"]
+    direction LR
+    subgraph publicNets["Public subnets"]
+      direction TB
+      api["API endpoint<br/>10.0.1.0/24<br/>OKE control plane"]
+      lbsn["Load balancer<br/>10.0.2.0/24<br/>Istio ingress · 10 Mbps"]
+    end
+    subgraph privateNet["Private subnet"]
+      workers["Workers · 10.0.3.0/24<br/>2× A1.Flex · ARM64<br/>2 OCPU · 12 GB each"]
+    end
+  end
 
-All infrastructure is provisioned with **Terraform**:
+  igw --> api
+  igw --> lbsn
+  workers --> nat["NAT Gateway<br/>outbound internet"]
+  workers --> sgw["Service Gateway<br/>OCI APIs"]
+```
 
-- **VCN and networking** — subnets, NAT gateway, service gateway, security lists
-- **OKE cluster** — BASIC cluster with ARM node pool; Flannel at create, then exclusive Cilium via Helm
-- **OCI DNS** — A records for apex and all observability subdomains, dynamically resolved from the Istio ingress load balancer IP using Terraform's Kubernetes provider
+From the browser the path is short. DNS, the load balancer, Istio, then the site or one of the UIs. The app exposes `/api/metrics`. Alloy sends logs to Loki. Grafana reads Prometheus, Loki, and Jaeger.
 
-Remote state is stored in **OCI Object Storage**. The two Terraform stacks (cluster and DNS) are decoupled so DNS can be updated independently without touching the cluster.
+```mermaid
+%% caption: Request path, and the telemetry that comes back off the same nodes.
+flowchart LR
+  visitor["Visitor"] --> dns["OCI DNS"]
+  dns --> lb["Load balancer"]
+  lb --> gw["Istio Gateway<br/>TLS from cert-manager"]
 
----
+  gw --> app["Portfolio<br/>Next.js :3000"]
+  gw --> uis["Grafana · Prometheus<br/>Jaeger · Loki · Kiali"]
 
-## CI/CD
+  app --> prom["Prometheus<br/>/api/metrics"]
+  exporters["cAdvisor<br/>Node Exporter<br/>kube-state-metrics"] --> prom
+  alloy["Alloy"] --> loki["Loki · 72h"]
+  graf["Grafana"] --> prom
+  graf --> loki
+  graf --> jaeger["Jaeger"]
+```
 
-A **GitHub Actions** pipeline automates the full provisioning lifecycle:
-
-1. `terraform plan` and `terraform apply` for the OKE cluster and networking (apply on push only)
-2. OCI CLI authenticates, fetches kubeconfig, and bootstraps Helm releases (Cilium CNI, Istio, cert-manager)
-3. `kubectl apply` deploys the Kubernetes manifests (Istio Gateway, VirtualServices, Certificate, issuer, observability stack)
-4. A second Terraform run applies DNS changes, reading the live ingress LB IP from the cluster
-
-The pipeline triggers on changes under `sre/common/terraform/` and `sre/common/kubernetes/` so infrastructure PRs can be reviewed and validated before apply.
-
----
-
-## Observability Stack
-
-The cluster runs a full observability suite, accessible via dedicated subdomains and protected by the same TLS setup:
-
-- **Prometheus** — Metrics collection and alerting
-- **Grafana** — Dashboards and visualization
-- **Loki** — Log aggregation
-- **Jaeger** — Distributed tracing
-- **Kiali** — Istio service mesh UI
-
-This mirrors the production observability patterns I design and operate at Avalara, applied here at a personal scale.
-
----
-
-## Key Technical Decisions
-
-**Why OCI Always Free?** The `VM.Standard.A1.Flex` shape provides enough compute for a real multi-node cluster without cost. This removes any incentive to cut corners on the platform layer — the goal was a legitimate production setup, not a dev sandbox.
-
-**Why Cilium and Istio?** Cilium is the CNI (eBPF networking and NetworkPolicy). Istio is the ingress and the mesh UI (Kiali). Gateway API and Hubble were tried and removed.
-
-**Why Terraform + GitHub Actions instead of a managed PaaS?** Full control over the infrastructure lifecycle, a real GitOps-style workflow, and a meaningful artifact to demonstrate end-to-end IaC ownership.
+TLS stops at the gateway. cert-manager `v1.21.3` asks Let's Encrypt for a certificate with HTTP-01, through the Istio ingress class, and stores the secret in `istio-system`. The site and the observability hostnames use that same certificate.
 
 ---
 
-## Technologies Used
+## Delivery
 
-- **Cloud:** Oracle Cloud Infrastructure (OCI), Always Free tier
-- **Kubernetes:** OKE (BASIC), ARM nodes (`VM.Standard.A1.Flex`), v1.37.1
-- **CNI / networking:** Cilium (Helm), Hubble off
-- **Ingress:** Istio 1.30 ingress gateway + VirtualServices + Kiali
-- **TLS:** cert-manager v1.21.3, Let's Encrypt
-- **IaC:** Terraform (OCI + Kubernetes providers), OCI Object Storage backend
-- **CI/CD:** GitHub Actions
-- **Observability:** Prometheus, Grafana, Loki, Jaeger, Kiali
-- **DNS:** OCI DNS (managed via Terraform)
+There are two Terraform states in the same Object Storage bucket. `sre/common/terraform/k8s` is the VCN, the cluster, and the node pool. `sre/common/terraform/dns` is only the records, so I can change DNS without planning the cluster again.
+
+GitHub Actions is split the same way.
+
+1. **Cluster workflow.** A pull request runs plan. A push to `main` applies, gets a kubeconfig with the OCI CLI, replaces Flannel with Cilium `1.17.6`, installs Istio `1.30.8` and cert-manager, and applies the manifests in `sre/common/kubernetes/`.
+2. **Frontend workflow.** It runs `tsc` and Biome, builds Next.js, builds a multi-arch image, scans it with Trivy, pushes it to Docker Hub, and sets the image on `deployment/frontend` in the `ederbrito` namespace.
+
+The nodes are ARM. The image has to be `linux/arm64`, or a manifest that includes it. Otherwise the pod does not start.
+
+---
+
+## Observability
+
+I put Grafana, Prometheus, Jaeger, Loki, and Kiali on their own hostnames, all through the same Istio gateway. Alloy, cAdvisor, and Node Exporter stay inside the cluster.
+
+Prometheus scrapes the site at `/api/metrics`, and it also scrapes cAdvisor, Node Exporter, and kube-state-metrics. Every series gets `cluster: ederbrito`, because the dashboards in `sre/dashboards/` filter on that label.
+
+Grafana starts with Prometheus, Loki, and Jaeger already configured, and with dashboards for the cluster, nodes, namespaces, pods, Istio, and logs. Loki keeps logs for 72 hours. Alloy runs as a DaemonSet and ships pod logs and Kubernetes events. Jaeger receives OTLP. Kiali runs next to istiod.
+
+---
+
+## What I kept, and what I took out
+
+I stayed on Always Free on purpose. The A1 quota is enough for two nodes and the services I wanted on them. What I notice in practice is the 10 Mbps load balancer, and that there is only one region.
+
+Cilium only handles the network inside the cluster. It connects the pods and replaces kube-proxy. Traffic from the internet comes in through Istio: one Gateway, VirtualServices for each host, and Kiali so I can see the mesh. Cilium can also accept that traffic with its own Gateway API. I tried running both and removed the Cilium one. There is a single front door, and it is Istio.
+
+I wanted changes to go through a pull request, for the cluster and for the site. Infrastructure pull requests stop at `terraform plan`. The site updates when the frontend workflow sets the new image. I don't edit manifests on the nodes.
+
+---
+
+## Stack
+
+- **Cloud:** OCI Always Free, `sa-saopaulo-1`
+- **Kubernetes:** OKE BASIC, `v1.37.1`, 2× `VM.Standard.A1.Flex` ARM64
+- **Network:** Cilium 1.17.6, Hubble off, kube-proxy replacement on
+- **Edge:** Istio 1.30.8 ingress gateway, VirtualServices, Kiali
+- **TLS:** cert-manager v1.21.3, Let's Encrypt, HTTP-01
+- **App:** Next.js in `ederbrito`, port 3000
+- **Telemetry:** Prometheus, Grafana, Loki, Jaeger, Alloy, cAdvisor, Node Exporter, kube-state-metrics
+- **IaC:** Terraform, OCI and Kubernetes providers, Object Storage backend
+- **Delivery:** GitHub Actions, Docker Hub, Trivy
+- **DNS:** OCI DNS, or any other provider aimed at the ingress address
