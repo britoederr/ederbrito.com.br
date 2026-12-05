@@ -33,7 +33,7 @@ Short index for AI tools. Prefer this file over reading every README.
 - **CNI:** Cilium (exclusive), Hubble off. **Ingress:** Istio gateway + VirtualServices + Kiali. No Gateway API.
 - **Image tags:** CI sets the frontend image via `kubectl set image` and substitutes the Flyway Job tag at apply time. Do not hardcode SHAs in manifests.
 - **Secrets:** Never commit `.env`, `.tfvars`, OCI keys, Docker Hub tokens, or Postgres passwords. CI creates `flyway-credentials`, `portfolio-app-credentials`, `postgres-superuser`, and `portfolio-database-url` from GitHub secrets.
-- **Postgres:** CloudNativePG in namespace `postgres`, no Istio sidecar. StorageClass `postgres-retain` uses `vpusPerGB: "0"`. Do not add a WAL volume or backups (they spend the Always Free block allowance).
+- **Postgres:** CloudNativePG in namespace `postgres`. Instance pods join the Istio mesh so Kiali can see port 5432. Port 8000 stays off the sidecar for the operator. Flyway does not join the mesh. StorageClass `postgres-retain` uses `vpusPerGB: "0"`. Do not add a WAL volume or backups (they spend the Always Free block allowance).
 
 ## Key commands
 

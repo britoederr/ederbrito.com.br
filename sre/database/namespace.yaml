@@ -3,6 +3,6 @@ kind: Namespace
 metadata:
   name: postgres
   labels:
-    # CloudNativePG pods must not get an Istio sidecar. The meshed frontend
-    # reaches this Service with plain TCP (Istio outbound ALLOW_ANY).
+    # Flyway and other one-shot pods stay out of the mesh.
+    # Postgres instances opt in from the Cluster spec so Kiali can see 5432.
     istio-injection: disabled

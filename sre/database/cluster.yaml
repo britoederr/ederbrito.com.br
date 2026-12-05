@@ -15,6 +15,25 @@ spec:
   enableSuperuserAccess: true
   superuserSecret:
     name: postgres-superuser
+  inheritedMetadata:
+    labels:
+      app: postgres
+    annotations:
+      # Namespace injection is off. This opts the instance pods into the mesh
+      # so Kiali can graph client queries and streaming replication.
+      sidecar.istio.io/inject: "true"
+      proxy.istio.io/config: '{"holdApplicationUntilProxyStarts": true}'
+      # 8000 is the instance manager. The operator is outside the mesh and
+      # talks to it directly. 5432 stays on the sidecar.
+      traffic.sidecar.istio.io/excludeInboundPorts: "8000"
+      traffic.sidecar.istio.io/excludeOutboundPorts: "8000"
+      prometheus.io/scrape: "true"
+      prometheus.io/port: "15090"
+      prometheus.io/path: "/stats/prometheus"
+      sidecar.istio.io/proxyCPU: "50m"
+      sidecar.istio.io/proxyMemory: "64Mi"
+      sidecar.istio.io/proxyCPULimit: "200m"
+      sidecar.istio.io/proxyMemoryLimit: "128Mi"
   storage:
     size: 10Gi
     storageClass: postgres-retain
