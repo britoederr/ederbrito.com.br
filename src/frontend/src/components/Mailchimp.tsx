@@ -1,6 +1,7 @@
 "use client";
 
-import { mailchimp, newsletter } from "@/resources";
+import type { Newsletter } from "@/types";
+import { mailchimp } from "@/resources";
 import { Button, Heading, Input, Text, Background, Column, Row } from "@once-ui-system/core";
 import { opacity, SpacingToken } from "@once-ui-system/core";
 import { useState } from "react";
@@ -13,7 +14,11 @@ function debounce<T extends (...args: any[]) => void>(func: T, delay: number): T
   }) as T;
 }
 
-export const Mailchimp: React.FC<React.ComponentProps<typeof Column>> = ({ ...flex }) => {
+type MailchimpProps = React.ComponentProps<typeof Column> & {
+  newsletter: Pick<Newsletter, "display" | "title" | "description">;
+};
+
+export const Mailchimp: React.FC<MailchimpProps> = ({ newsletter, ...flex }) => {
   const [email, setEmail] = useState<string>("");
   const [error, setError] = useState<string>("");
   const [touched, setTouched] = useState<boolean>(false);

@@ -1,8 +1,10 @@
 import { Column, Heading, Meta, Schema } from "@once-ui-system/core";
-import { baseURL, about, person, work } from "@/resources";
+import { getPortfolio } from "@/lib/portfolio";
+import { baseURL } from "@/resources";
 import { Projects } from "@/components/work/Projects";
 
 export async function generateMetadata() {
+  const { work } = await getPortfolio();
   return Meta.generate({
     title: work.title,
     description: work.description,
@@ -12,7 +14,8 @@ export async function generateMetadata() {
   });
 }
 
-export default function Work() {
+export default async function Work() {
+  const { about, person, work } = await getPortfolio();
   return (
     <Column maxWidth="m" paddingTop="24">
       <Schema

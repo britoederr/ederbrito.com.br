@@ -27,6 +27,11 @@ sre/
 │   ├── deployment.yaml     # App deployment (image tag set by CI)
 │   ├── service.yaml        # ClusterIP service on port 3000
 │   └── virtualservice.yaml # Istio route for ederbrito.com.br
+├── database/               # Shared Postgres (CloudNativePG) + Flyway Job
+│   ├── namespace.yaml      # postgres, Istio injection off
+│   ├── storageclass.yaml   # postgres-retain, 0 VPUs, Retain
+│   ├── cluster.yaml        # 2 instances, 10Gi PVC each
+│   └── flyway-job.yaml     # portfolio migrations (image tag set by CI)
 ├── dashboards/             # Grafana JSON, provisioned by the grafana-dashboards ConfigMap
 │   ├── dashboard_cilium.json
 │   ├── dashboard_k8s_global.json
@@ -357,6 +362,26 @@ kubectl set image deployment/frontend \
 
 `virtualservice.yaml` routes `ederbrito.com.br` to `frontend.ederbrito.svc.cluster.local:3000` through the Istio gateway `ederbrito-com-br-gateway`.
 
+The Deployment reads `DATABASE_URL` from the `portfolio-database-url` Secret in `ederbrito`. CI creates that Secret. Pages are rendered on each request; the image build does not connect to Postgres.
+
+## Database
+
+CloudNativePG chart `0.29.2` runs in `cnpg-system`. The cluster `postgres` in namespace `postgres` has 2 instances, streaming replication, and automatic failover. Each instance has a 10Gi volume on StorageClass `postgres-retain` (`vpusPerGB: "0"`, `reclaimPolicy: Retain`). There is no WAL volume and no backup, so the volumes stay inside the Always Free 200 GB block allowance.
+
+Services (ClusterIP only, no Istio sidecar):
+
+| Service | Use |
+|---------|-----|
+| `postgres-rw.postgres.svc` | Primary. Flyway and writes |
+| `postgres-ro.postgres.svc` | Replicas. Read scaling |
+| `postgres-r.postgres.svc` | Any instance |
+
+Database `portfolio` is owned by `flyway`. `portfolio_app` has `SELECT` only. Later services get their own database and login on this cluster, not tables in `portfolio`.
+
+Flyway SQL is in `src/components/database/flyway/sql/`. New content is a new versioned file (`V3__...sql`). Do not edit a migration that has already run.
+
+GitHub secrets `FLYWAY_PASSWORD`, `PORTFOLIO_APP_PASSWORD`, and `POSTGRES_SUPERUSER_PASSWORD` are required before the first deploy. Use URL-safe passwords.
+
 ## CI/CD Pipeline
 
 Two GitHub Actions workflows:
@@ -364,11 +389,13 @@ Two GitHub Actions workflows:
 | Workflow | Role |
 |----------|------|
 | `terraform-oke.yml` | Terraform plan/apply OKE + DNS; bootstrap Cilium, Istio, cert-manager, platform manifests |
-| `frontend-deploy.yml` | `tsc` + Biome + Next build → Docker/Trivy → deploy to OKE |
+| `frontend-deploy.yml` | `tsc` + Flyway migrate on ephemeral Postgres. On push: Docker/Trivy, CloudNativePG, cluster, Flyway Job, frontend rollout |
 
 **Triggers**:
-- Pull requests → Terraform validate/plan only (no apply); frontend test/build/scan
+- Pull requests → Terraform validate/plan only (no apply); frontend typecheck and Flyway migrate
 - Push to `main` / tags (`v*.*.*`) → apply + deploy
+
+Push deploy order: Helm-install CloudNativePG → apply the cluster and wait until Ready → wait for role `portfolio_app` → recreate the Flyway Job and wait until complete → roll out the frontend.
 
 **Required GitHub Secrets**:
 
@@ -381,9 +408,12 @@ Two GitHub Actions workflows:
 | `TF_VAR_OCI_BUCKET_NAME` | Object Storage bucket for Terraform state |
 | `TF_VAR_OCI_COMPARTMENT_ID` | OCI compartment OCID |
 | `TF_VAR_SSH_PUBLIC_KEY` | SSH public key for node access |
-| `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` | Frontend image push/pull |
+| `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` | Frontend and Flyway image push/pull |
+| `FLYWAY_PASSWORD` | Login `flyway` on database `portfolio` |
+| `PORTFOLIO_APP_PASSWORD` | Login `portfolio_app` (SELECT only) |
+| `POSTGRES_SUPERUSER_PASSWORD` | Postgres superuser |
 
-The frontend pipeline builds a multi-arch image, pushes to `britoederr/ederbrito.com.br` on Docker Hub, then deploys via `kubectl set image`.
+The frontend pipeline builds a multi-arch image, pushes to `britoederr/ederbrito.com.br` on Docker Hub, and the Flyway image to `britoederr/ederbrito-flyway`. Migrations run before `kubectl set image` on the frontend.
 
 ## Configuration Reference
 
@@ -453,6 +483,7 @@ cd sre/common/terraform/dns && terraform destroy
 
 # 2. Kubernetes workloads
 kubectl delete -f sre/frontend/
+kubectl delete -f sre/database/cluster.yaml
 kubectl delete -f sre/common/kubernetes/
 
 # 3. Cluster and networking

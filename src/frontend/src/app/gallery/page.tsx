@@ -1,8 +1,10 @@
 import { Flex, Meta, Schema } from "@once-ui-system/core";
 import GalleryView from "@/components/gallery/GalleryView";
-import { baseURL, gallery, person } from "@/resources";
+import { getPortfolio } from "@/lib/portfolio";
+import { baseURL } from "@/resources";
 
 export async function generateMetadata() {
+  const { gallery } = await getPortfolio();
   return Meta.generate({
     title: gallery.title,
     description: gallery.description,
@@ -12,7 +14,8 @@ export async function generateMetadata() {
   });
 }
 
-export default function Gallery() {
+export default async function Gallery() {
+  const { gallery, person } = await getPortfolio();
   return (
     <Flex maxWidth="l">
       <Schema
@@ -28,7 +31,7 @@ export default function Gallery() {
           image: `${baseURL}${person.avatar}`,
         }}
       />
-      <GalleryView />
+      <GalleryView images={gallery.images} />
     </Flex>
   );
 }

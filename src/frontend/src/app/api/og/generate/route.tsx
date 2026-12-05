@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
-import { baseURL, person } from "@/resources";
+import { getPortfolio } from "@/lib/portfolio";
+import { baseURL } from "@/resources";
 
 export const runtime = "nodejs";
 
@@ -21,6 +22,8 @@ export async function GET(request: Request) {
 
     throw new Error("failed to load font data");
   }
+
+  const { person } = await getPortfolio();
 
   return new ImageResponse(
     <div

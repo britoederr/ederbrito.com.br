@@ -1,8 +1,9 @@
 import { Row, IconButton, SmartLink, Text } from "@once-ui-system/core";
-import { person, social } from "@/resources";
+import { getPortfolio } from "@/lib/portfolio";
 import styles from "./Footer.module.scss";
 
-export const Footer = () => {
+export const Footer = async () => {
+  const { person, social } = await getPortfolio();
   const currentYear = new Date().getFullYear();
 
   return (

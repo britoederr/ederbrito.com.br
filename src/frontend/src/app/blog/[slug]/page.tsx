@@ -14,7 +14,8 @@ import {
   Media,
   Line,
 } from "@once-ui-system/core";
-import { baseURL, about, blog, person } from "@/resources";
+import { getPortfolio } from "@/lib/portfolio";
+import { baseURL } from "@/resources";
 import { formatDate } from "@/utils/formatDate";
 import { getPosts } from "@/utils/utils";
 import { Metadata } from "next";
@@ -44,6 +45,8 @@ export async function generateMetadata({
 
   if (!post) return {};
 
+  const { blog } = await getPortfolio();
+
   return Meta.generate({
     title: post.metadata.title,
     description: post.metadata.summary,
@@ -64,6 +67,8 @@ export default async function Blog({ params }: { params: Promise<{ slug: string 
   if (!post) {
     notFound();
   }
+
+  const { about, blog, person } = await getPortfolio();
 
   const avatars =
     post.metadata.team?.map((person) => ({

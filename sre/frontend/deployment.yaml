@@ -39,6 +39,11 @@ spec:
               value: "http://jaeger-collector.observability.svc.cluster.local:4318/v1/traces"
             - name: LOG_LEVEL
               value: info
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: portfolio-database-url
+                  key: DATABASE_URL
           resources:
             requests:
               cpu: 100m

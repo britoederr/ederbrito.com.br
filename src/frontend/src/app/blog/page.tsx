@@ -1,9 +1,11 @@
 import { Column, Heading, Meta, Schema } from "@once-ui-system/core";
 import { Mailchimp } from "@/components";
 import { Posts } from "@/components/blog/Posts";
-import { baseURL, blog, person, newsletter } from "@/resources";
+import { getPortfolio } from "@/lib/portfolio";
+import { baseURL } from "@/resources";
 
 export async function generateMetadata() {
+  const { blog } = await getPortfolio();
   return Meta.generate({
     title: blog.title,
     description: blog.description,
@@ -13,7 +15,8 @@ export async function generateMetadata() {
   });
 }
 
-export default function Blog() {
+export default async function Blog() {
+  const { blog, person, newsletter } = await getPortfolio();
   return (
     <Column maxWidth="m" paddingTop="24">
       <Schema
@@ -35,7 +38,7 @@ export default function Blog() {
       <Column fillWidth flex={1} gap="40">
         <Posts range={[1, 1]} thumbnail />
         <Posts range={[2, 3]} columns="2" thumbnail direction="column" />
-        <Mailchimp marginBottom="l" />
+        <Mailchimp marginBottom="l" newsletter={newsletter} />
         <Heading as="h2" variant="heading-strong-xl" marginLeft="l">
           Earlier posts
         </Heading>
