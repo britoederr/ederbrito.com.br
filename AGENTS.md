@@ -52,7 +52,7 @@ cd sre/common/terraform/dns && terraform init && terraform plan
 2. Platform workflow installs Cilium (CNI only), Istio, cert-manager, applies `sre/common/kubernetes/`.
 3. Frontend workflow, on push to `main`: builds the frontend and Flyway images, installs CloudNativePG, applies `sre/database/`, waits for the cluster, runs the Flyway Job, then rolls out `sre/frontend/`.
 
-PRs: `tsc` and Flyway migrate against ephemeral Postgres. Push to `main` / tags: images, migrate, deploy.
+PRs: `tsc`, Flyway migrate against ephemeral Postgres, and Trivy on both images. Push to `main` / tags: push the images, migrate, deploy.
 
 ## Token hygiene
 
