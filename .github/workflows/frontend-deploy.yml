@@ -378,7 +378,7 @@ jobs:
           ENCODED_PASSWORD=$(python3 -c 'import urllib.parse, os; print(urllib.parse.quote(os.environ["PORTFOLIO_APP_PASSWORD"], safe=""))')
           kubectl create secret generic portfolio-database-url \
             --namespace=${{ env.KUBE_NAMESPACE }} \
-            --from-literal=DATABASE_URL="postgresql://portfolio_app:${ENCODED_PASSWORD}@postgres-rw.postgres.svc.cluster.local:5432/portfolio?sslmode=require" \
+            --from-literal=DATABASE_URL="postgresql://portfolio_app:${ENCODED_PASSWORD}@postgres-primary.postgres.svc.cluster.local:5432/portfolio?sslmode=require" \
             --dry-run=client -o yaml | kubectl apply -f -
 
           kubectl apply -f sre/frontend/deployment.yaml

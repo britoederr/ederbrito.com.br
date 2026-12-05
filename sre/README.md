@@ -372,9 +372,9 @@ Services (ClusterIP only). Instance pods run an Istio sidecar so Kiali shows que
 
 | Service | Use |
 |---------|-----|
-| `postgres-rw.postgres.svc` | Primary. Flyway and writes |
-| `postgres-ro.postgres.svc` | Replicas. Read scaling |
-| `postgres-r.postgres.svc` | Any instance |
+| `postgres-primary.postgres.svc` | Primary. Flyway and the frontend. Port name `tcp-postgresql` so Kiali shows the service instead of PassthroughCluster |
+| `postgres-replicas.postgres.svc` | Replicas. Read scaling |
+| `postgres-rw.postgres.svc` | Operator-managed primary Service. Port name `postgresql`, which Istio classifies as passthrough |
 
 Database `portfolio` is owned by `flyway`. `portfolio_app` has `SELECT` only. Later services get their own database and login on this cluster, not tables in `portfolio`.
 
