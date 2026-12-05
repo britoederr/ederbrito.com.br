@@ -28,7 +28,7 @@ sre/
 │   ├── service.yaml        # ClusterIP service on port 3000
 │   └── virtualservice.yaml # Istio route for ederbrito.com.br
 ├── database/               # Shared Postgres (CloudNativePG) + Flyway Job
-│   ├── namespace.yaml      # postgres, Istio injection off
+│   ├── namespace.yaml      # postgres; Flyway stays out of the mesh
 │   ├── storageclass.yaml   # postgres-retain, 0 VPUs, Retain
 │   ├── cluster.yaml        # 2 instances, 10Gi PVC each
 │   └── flyway-job.yaml     # portfolio migrations (image tag set by CI)
@@ -368,7 +368,7 @@ The Deployment reads `DATABASE_URL` from the `portfolio-database-url` Secret in 
 
 CloudNativePG chart `0.29.2` runs in `cnpg-system`. The cluster `postgres` in namespace `postgres` has 2 instances, streaming replication, and automatic failover. Each instance has a 10Gi volume on StorageClass `postgres-retain` (`vpusPerGB: "0"`, `reclaimPolicy: Retain`). There is no WAL volume and no backup, so the volumes stay inside the Always Free 200 GB block allowance.
 
-Services (ClusterIP only, no Istio sidecar):
+Services (ClusterIP only). Instance pods run an Istio sidecar so Kiali shows queries on 5432 and replication between the two instances. Port 8000 is excluded for the CloudNativePG operator. The Flyway Job does not join the mesh.
 
 | Service | Use |
 |---------|-----|
