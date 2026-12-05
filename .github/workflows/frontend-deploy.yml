@@ -99,7 +99,6 @@ jobs:
     name: Docker Build & Scan
     runs-on: ubuntu-latest
     needs: test
-    if: github.event_name == 'push'
 
     steps:
       - name: Checkout repository
@@ -107,6 +106,12 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build image
         uses: docker/build-push-action@v6
@@ -129,16 +134,12 @@ jobs:
           ignore-unfixed: true
           severity: CRITICAL
 
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
       - name: Set up QEMU (for ARM64 cross-compilation)
+        if: github.event_name == 'push'
         uses: docker/setup-qemu-action@v3
 
       - name: Push multi-arch image to Docker Hub
+        if: github.event_name == 'push'
         uses: docker/build-push-action@v6
         with:
           context: src/frontend
@@ -154,7 +155,6 @@ jobs:
     name: Flyway image build & scan
     runs-on: ubuntu-latest
     needs: flyway-validate
-    if: github.event_name == 'push'
 
     steps:
       - name: Checkout repository
@@ -162,6 +162,12 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build image
         uses: docker/build-push-action@v6
@@ -184,16 +190,12 @@ jobs:
           ignore-unfixed: true
           severity: CRITICAL
 
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
       - name: Set up QEMU (for ARM64 cross-compilation)
+        if: github.event_name == 'push'
         uses: docker/setup-qemu-action@v3
 
       - name: Push multi-arch image to Docker Hub
+        if: github.event_name == 'push'
         uses: docker/build-push-action@v6
         with:
           context: src/components/database/flyway
@@ -277,9 +279,17 @@ jobs:
             --version ${{ env.CNPG_CHART_VERSION }} \
             --wait \
             --timeout 10m
+          kubectl wait --for=condition=Established crd/clusters.postgresql.cnpg.io --timeout=2m
 
       - name: Apply Postgres cluster
         run: |
+          for name in FLYWAY_PASSWORD PORTFOLIO_APP_PASSWORD POSTGRES_SUPERUSER_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "$name is empty. Add it to the GitHub Actions secrets before deploying."
+              exit 1
+            fi
+          done
+
           kubectl apply -f sre/database/namespace.yaml
           kubectl apply -f sre/database/storageclass.yaml
 
@@ -333,15 +343,26 @@ jobs:
             --namespace=${{ env.POSTGRES_NAMESPACE }} \
             --dry-run=client -o yaml | kubectl apply -f -
 
-          kubectl delete job flyway-portfolio --namespace=${{ env.POSTGRES_NAMESPACE }} --ignore-not-found
+          kubectl delete job flyway-portfolio --namespace=${{ env.POSTGRES_NAMESPACE }} --ignore-not-found --wait=true
           sed "s|${{ env.FLYWAY_IMAGE }}:latest|${{ env.FLYWAY_IMAGE }}:sha-${{ github.sha }}|" \
             sre/database/flyway-job.yaml | kubectl apply -f -
-          if ! kubectl wait --for=condition=complete job/flyway-portfolio \
-            --namespace=${{ env.POSTGRES_NAMESPACE }} \
-            --timeout=5m; then
-            kubectl logs job/flyway-portfolio --namespace=${{ env.POSTGRES_NAMESPACE }} || true
-            exit 1
-          fi
+          for _ in $(seq 1 60); do
+            complete=$(kubectl get job flyway-portfolio --namespace=${{ env.POSTGRES_NAMESPACE }} \
+              -o jsonpath='{.status.conditions[?(@.type=="Complete")].status}')
+            failed=$(kubectl get job flyway-portfolio --namespace=${{ env.POSTGRES_NAMESPACE }} \
+              -o jsonpath='{.status.conditions[?(@.type=="Failed")].status}')
+            if [ "$complete" = "True" ]; then
+              exit 0
+            fi
+            if [ "$failed" = "True" ]; then
+              kubectl logs job/flyway-portfolio --namespace=${{ env.POSTGRES_NAMESPACE }} || true
+              exit 1
+            fi
+            sleep 5
+          done
+          kubectl logs job/flyway-portfolio --namespace=${{ env.POSTGRES_NAMESPACE }} || true
+          echo "Flyway job did not finish"
+          exit 1
 
       - name: Deploy frontend
         run: |

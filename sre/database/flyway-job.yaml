@@ -26,6 +26,8 @@ spec:
           args:
             - migrate
           env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=75.0"
             - name: FLYWAY_URL
               value: jdbc:postgresql://postgres-rw.postgres.svc.cluster.local:5432/portfolio?sslmode=require
             - name: FLYWAY_USER
@@ -43,7 +45,7 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 128Mi
+              memory: 256Mi
             limits:
               cpu: 500m
-              memory: 256Mi
+              memory: 512Mi

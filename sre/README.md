@@ -389,10 +389,10 @@ Two GitHub Actions workflows:
 | Workflow | Role |
 |----------|------|
 | `terraform-oke.yml` | Terraform plan/apply OKE + DNS; bootstrap Cilium, Istio, cert-manager, platform manifests |
-| `frontend-deploy.yml` | `tsc` + Flyway migrate on ephemeral Postgres. On push: Docker/Trivy, CloudNativePG, cluster, Flyway Job, frontend rollout |
+| `frontend-deploy.yml` | `tsc`, Flyway migrate, and Trivy on both images. On push: push images, CloudNativePG, cluster, Flyway Job, frontend rollout |
 
 **Triggers**:
-- Pull requests → Terraform validate/plan only (no apply); frontend typecheck and Flyway migrate
+- Pull requests → Terraform validate/plan only (no apply); frontend typecheck, Flyway migrate, and Trivy on both images (no push)
 - Push to `main` / tags (`v*.*.*`) → apply + deploy
 
 Push deploy order: Helm-install CloudNativePG → apply the cluster and wait until Ready → wait for role `portfolio_app` → recreate the Flyway Job and wait until complete → roll out the frontend.

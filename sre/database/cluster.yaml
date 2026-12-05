@@ -52,4 +52,5 @@ spec:
   postgresql:
     parameters:
       shared_buffers: "64MB"
-      max_connections: "100"
+      # 512Mi limit. The default work_mem would let 100 sessions exceed it.
+      max_connections: "40"
