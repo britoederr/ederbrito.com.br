@@ -55,6 +55,37 @@ spec:
       secret:
         name: flyway-credentials
   managed:
+    # The operator's default Services name the port "postgresql". Istio does not
+    # treat that as TCP, so Kiali draws the connection as PassthroughCluster.
+    # These Services use the tcp- prefix and follow failover via selectorType.
+    services:
+      additional:
+        - selectorType: rw
+          serviceTemplate:
+            metadata:
+              name: postgres-primary
+              labels:
+                app: postgres
+            spec:
+              type: ClusterIP
+              ports:
+                - name: tcp-postgresql
+                  protocol: TCP
+                  port: 5432
+                  targetPort: 5432
+        - selectorType: ro
+          serviceTemplate:
+            metadata:
+              name: postgres-replicas
+              labels:
+                app: postgres
+            spec:
+              type: ClusterIP
+              ports:
+                - name: tcp-postgresql
+                  protocol: TCP
+                  port: 5432
+                  targetPort: 5432
     roles:
       - name: flyway
         ensure: present

@@ -29,7 +29,7 @@ spec:
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=75.0"
             - name: FLYWAY_URL
-              value: jdbc:postgresql://postgres-rw.postgres.svc.cluster.local:5432/portfolio?sslmode=require
+              value: jdbc:postgresql://postgres-primary.postgres.svc.cluster.local:5432/portfolio?sslmode=require
             - name: FLYWAY_USER
               valueFrom:
                 secretKeyRef:
