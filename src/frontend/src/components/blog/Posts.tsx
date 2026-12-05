@@ -1,3 +1,4 @@
+import { getPortfolio } from "@/lib/portfolio";
 import { getPosts } from "@/utils/utils";
 import { Grid } from "@once-ui-system/core";
 import Post from "./Post";
@@ -10,13 +11,14 @@ interface PostsProps {
   exclude?: string[];
 }
 
-export function Posts({
+export async function Posts({
   range,
   columns = "1",
   thumbnail = false,
   exclude = [],
   direction,
 }: PostsProps) {
+  const { person } = await getPortfolio();
   let allBlogs = getPosts(["src", "app", "blog", "posts"]);
 
   // Exclude by slug (exact match)
@@ -37,7 +39,13 @@ export function Posts({
       {displayedBlogs.length > 0 && (
         <Grid columns={columns} s={{ columns: 1 }} fillWidth marginBottom="40" gap="16">
           {displayedBlogs.map((post) => (
-            <Post key={post.slug} post={post} thumbnail={thumbnail} direction={direction} />
+            <Post
+              key={post.slug}
+              post={post}
+              thumbnail={thumbnail}
+              direction={direction}
+              author={{ name: person.name, avatar: person.avatar }}
+            />
           ))}
         </Grid>
       )}

@@ -1,0 +1,49 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: flyway-portfolio
+  namespace: postgres
+  labels:
+    app: flyway-portfolio
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: flyway-portfolio
+        sidecar.istio.io/inject: "false"
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: dockerhub-secret
+      containers:
+        - name: flyway
+          # Image tag is replaced with the commit SHA by the deploy pipeline.
+          # Fully qualified name required by CRI-O short-name enforcement (OKE 1.34+).
+          image: docker.io/britoederr/ederbrito-flyway:latest
+          imagePullPolicy: Always
+          args:
+            - migrate
+          env:
+            - name: FLYWAY_URL
+              value: jdbc:postgresql://postgres-rw.postgres.svc.cluster.local:5432/portfolio?sslmode=require
+            - name: FLYWAY_USER
+              valueFrom:
+                secretKeyRef:
+                  name: flyway-credentials
+                  key: username
+            - name: FLYWAY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: flyway-credentials
+                  key: password
+            - name: FLYWAY_LOCATIONS
+              value: filesystem:/flyway/sql
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi

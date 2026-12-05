@@ -11,12 +11,14 @@ import {
   Meta,
   Line,
 } from "@once-ui-system/core";
-import { home, about, person, baseURL, routes } from "@/resources";
+import { getPortfolio } from "@/lib/portfolio";
+import { baseURL, routes } from "@/resources";
 import { Mailchimp } from "@/components";
 import { Projects } from "@/components/work/Projects";
 import { Posts } from "@/components/blog/Posts";
 
 export async function generateMetadata() {
+  const { home } = await getPortfolio();
   return Meta.generate({
     title: home.title,
     description: home.description,
@@ -26,7 +28,8 @@ export async function generateMetadata() {
   });
 }
 
-export default function Home() {
+export default async function Home() {
+  const { home, about, person, newsletter } = await getPortfolio();
   return (
     <Column maxWidth="m" gap="xl" paddingY="12" horizontal="center">
       <Schema
@@ -124,7 +127,7 @@ export default function Home() {
         </Column>
       )}
       <Projects range={[2]} />
-      <Mailchimp />
+      <Mailchimp newsletter={newsletter} />
     </Column>
   );
 }

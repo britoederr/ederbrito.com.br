@@ -11,7 +11,6 @@ import {
   SocialSharingConfig,
   StyleConfig,
 } from "@/types";
-import { home } from "./index";
 
 // IMPORTANT: Replace with your own domain address - it's used for SEO in meta tags and schema
 const baseURL: string = "https://ederbrito.com.br";
@@ -187,7 +186,7 @@ const schema: SchemaConfig = {
   logo: "",
   type: "Person",
   name: "Éder Brito",
-  description: home.description,
+  description: "Portfolio website showcasing my work as a Lead Site Reliability Engineer",
   email: "britoederr@gmail.com",
 };
 

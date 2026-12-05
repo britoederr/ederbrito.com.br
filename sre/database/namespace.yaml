@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: postgres
+  labels:
+    # CloudNativePG pods must not get an Istio sidecar. The meshed frontend
+    # reaches this Service with plain TCP (Istio outbound ALLOW_ANY).
+    istio-injection: disabled

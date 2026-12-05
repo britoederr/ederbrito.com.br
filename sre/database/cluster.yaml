@@ -1,0 +1,55 @@
+# Shared Postgres for the portfolio and later services.
+# Each new service gets its own database (CNPG Database) and login (managed.roles),
+# plus its own Flyway history. Do not add tables to the portfolio schema.
+# Secrets postgres-superuser, flyway-credentials, and portfolio-app-credentials
+# are created by CI. Do not commit them.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres
+  namespace: postgres
+spec:
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:17
+  primaryUpdateStrategy: unsupervised
+  enableSuperuserAccess: true
+  superuserSecret:
+    name: postgres-superuser
+  storage:
+    size: 10Gi
+    storageClass: postgres-retain
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: preferred
+  bootstrap:
+    initdb:
+      database: portfolio
+      owner: flyway
+      secret:
+        name: flyway-credentials
+  managed:
+    roles:
+      - name: flyway
+        ensure: present
+        login: true
+        comment: DDL for the portfolio database
+        passwordSecret:
+          name: flyway-credentials
+      - name: portfolio_app
+        ensure: present
+        login: true
+        comment: Read-only access to the portfolio schema
+        passwordSecret:
+          name: portfolio-app-credentials
+  postgresql:
+    parameters:
+      shared_buffers: "64MB"
+      max_connections: "100"

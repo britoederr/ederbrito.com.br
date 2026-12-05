@@ -1,6 +1,7 @@
 import { CustomMDX, ScrollToHash } from "@/components";
 import { Projects } from "@/components/work/Projects";
-import { about, baseURL, person, work } from "@/resources";
+import { getPortfolio } from "@/lib/portfolio";
+import { baseURL } from "@/resources";
 import { formatDate } from "@/utils/formatDate";
 import { getPosts } from "@/utils/utils";
 import {
@@ -43,6 +44,8 @@ export async function generateMetadata({
 
   if (!post) return {};
 
+  const { work } = await getPortfolio();
+
   return Meta.generate({
     title: post.metadata.title,
     description: post.metadata.summary,
@@ -67,6 +70,8 @@ export default async function Project({
   if (!post) {
     notFound();
   }
+
+  const { about, person, work } = await getPortfolio();
 
   const avatars =
     post.metadata.team?.map((person) => ({

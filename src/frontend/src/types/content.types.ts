@@ -39,9 +39,9 @@ export type Newsletter = {
   /** Whether to display the newsletter section */
   display: boolean;
   /** Title of the newsletter   */
-  title: React.ReactNode;
+  title: string;
   /** Description of the newsletter */
-  description: React.ReactNode;
+  description: string;
 };
 
 /**
@@ -94,15 +94,15 @@ export interface Home extends BasePageConfig {
    */
   image: `/images/${string}` | string;
   /** The headline of the home page */
-  headline: React.ReactNode;
+  headline: string;
   /** Featured badge, which appears above the headline */
   featured: {
     display: boolean;
-    title: React.ReactNode;
+    title: string;
     href: string;
   };
   /** The sub text which appears below the headline */
-  subline: React.ReactNode;
+  subline: string;
 }
 
 /**
@@ -136,7 +136,7 @@ export interface About extends BasePageConfig {
     /** Title of the introduction section */
     title: string;
     /** Description of the introduction section */
-    description: React.ReactNode;
+    description: string;
   };
   /** Work experience section */
   work: {
@@ -153,7 +153,7 @@ export interface About extends BasePageConfig {
       /** Role or job title */
       role: string;
       /** Achievements at the company */
-      achievements: React.ReactNode[];
+      achievements: string[];
       /** Images related to the experience */
       images?: Array<{
         /** Image source path */
@@ -178,7 +178,7 @@ export interface About extends BasePageConfig {
       /** Institution name */
       name: string;
       /** Description of studies */
-      description: React.ReactNode;
+      description: string;
     }>;
   };
   /** Technical skills section */
@@ -192,7 +192,7 @@ export interface About extends BasePageConfig {
       /** Skill title */
       title: string;
       /** Skill description */
-      description?: React.ReactNode;
+      description?: string;
       /** Skill tags */
       tags?: Array<{
         name: string;

@@ -1,6 +1,7 @@
 import TableOfContents from "@/components/about/TableOfContents";
 import styles from "@/components/about/about.module.scss";
-import { about, baseURL, person, social } from "@/resources";
+import { getPortfolio } from "@/lib/portfolio";
+import { baseURL } from "@/resources";
 import {
   Avatar,
   Button,
@@ -18,6 +19,7 @@ import {
 import React from "react";
 
 export async function generateMetadata() {
+  const { about } = await getPortfolio();
   return Meta.generate({
     title: about.title,
     description: about.description,
@@ -27,7 +29,8 @@ export async function generateMetadata() {
   });
 }
 
-export default function About() {
+export default async function About() {
+  const { about, person, social } = await getPortfolio();
   const structure = [
     {
       title: about.intro.title,
@@ -198,7 +201,16 @@ export default function About() {
 
           {about.intro.display && (
             <Column textVariant="body-default-l" fillWidth gap="m" marginBottom="xl">
-              {about.intro.description}
+              {about.intro.description.includes("\n\n")
+                ? about.intro.description
+                    .split(/\n\n+/)
+                    .filter(Boolean)
+                    .map((paragraph) => (
+                      <Text key={paragraph} variant="body-default-l">
+                        {paragraph}
+                      </Text>
+                    ))
+                : about.intro.description}
             </Column>
           )}
 
@@ -232,8 +244,7 @@ export default function About() {
                         </Text>
                       ) : null}
                       <Column as="ul" gap="16">
-                        {experience.achievements.map(
-                          (achievement: React.ReactNode, achievementIndex: number) => (
+                        {experience.achievements.map((achievement, achievementIndex) => (
                             <Text
                               as="li"
                               variant="body-default-m"
@@ -241,8 +252,7 @@ export default function About() {
                             >
                               {achievement}
                             </Text>
-                          ),
-                        )}
+                        ))}
                       </Column>
                       {experience.images && experience.images.length > 0 && (
                         <Row fillWidth paddingTop="m" paddingLeft="40" gap="12" wrap>
@@ -303,14 +313,32 @@ export default function About() {
                 {about.technical.title}
               </Heading>
               <Column fillWidth gap="l">
-                {about.technical.skills.map((skill, index) => (
-                  <Column key={`${skill}-${index}`} fillWidth gap="4">
+                {about.technical.skills.map((skill, index) => {
+                  const description = skill.description ?? "";
+                  const paragraphs = description.split(/\n\n+/).filter(Boolean);
+
+                  return (
+                  <Column key={`${skill.title}-${index}`} fillWidth gap="4">
                     <Text id={skill.title} variant="heading-strong-l">
                       {skill.title}
                     </Text>
-                    <Text variant="body-default-m" onBackground="neutral-weak">
-                      {skill.description}
-                    </Text>
+                    {paragraphs.length > 1 ? (
+                      <Column gap="16">
+                        {paragraphs.map((paragraph) => (
+                            <Text
+                              key={paragraph}
+                              variant="body-default-m"
+                              onBackground="neutral-weak"
+                            >
+                              {paragraph}
+                            </Text>
+                          ))}
+                      </Column>
+                    ) : (
+                      <Text variant="body-default-m" onBackground="neutral-weak">
+                        {description}
+                      </Text>
+                    )}
                     {skill.tags && skill.tags.length > 0 && (
                       <Row wrap gap="8" paddingTop="8">
                         {skill.tags.map((tag, tagIndex) => (
@@ -342,7 +370,8 @@ export default function About() {
                       </Row>
                     )}
                   </Column>
-                ))}
+                  );
+                })}
               </Column>
             </>
           )}

@@ -68,7 +68,7 @@ All content is file-based MDX. No CMS or database required.
 
 **Site configuration** — `src/resources/once-ui.config.ts` controls theme, navigation, and feature flags.
 
-**Personal content** — `src/resources/content.tsx` contains bio, social links, work history, and page copy.
+**Personal content** — bio, social links, work history, and page copy are rows in Postgres. Change them with a new Flyway migration under `src/components/database/flyway/sql/`.
 
 Pages (blog, work, gallery, about) can be individually enabled or disabled via the config file.
 
@@ -162,8 +162,7 @@ src/frontend/
 │   ├── components/             # React components (Header, Footer, MDX, etc.)
 │   ├── resources/
 │   │   ├── once-ui.config.ts   # Theme and feature flags
-│   │   ├── content.tsx         # Bio, links, work history, page content
-│   │   └── icons.ts
+│   │   └── icons.ts             # Portfolio copy is loaded from Postgres
 │   ├── types/
 │   ├── utils/
 │   └── instrumentation.ts      # OpenTelemetry SDK initialization

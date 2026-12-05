@@ -14,9 +14,14 @@ import {
   SpacingToken,
 } from "@once-ui-system/core";
 import { Footer, Header, RouteGuard, Providers } from "@/components";
-import { baseURL, effects, fonts, style, dataStyle, home } from "@/resources";
+import { getPortfolio } from "@/lib/portfolio";
+import { baseURL, effects, fonts, style, dataStyle } from "@/resources";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 export async function generateMetadata() {
+  const { home } = await getPortfolio();
   return Meta.generate({
     title: home.title,
     description: home.description,
@@ -31,6 +36,8 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const { person, about, work, blog, gallery } = await getPortfolio();
+
   return (
     <Flex
       suppressHydrationWarning
@@ -156,7 +163,15 @@ export default async function RootLayout({
             />
           </RevealFx>
           <Flex fillWidth minHeight="16" s={{ hide: true }} />
-          <Header />
+          <Header
+            location={person.location}
+            labels={{
+              about: about.label,
+              work: work.label,
+              blog: blog.label,
+              gallery: gallery.label,
+            }}
+          />
           <Flex zIndex={0} fillWidth padding="l" horizontal="center" flex={1}>
             <Flex horizontal="center" fillWidth minHeight="0">
               <RouteGuard>{children}</RouteGuard>
